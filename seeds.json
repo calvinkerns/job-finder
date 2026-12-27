@@ -1,0 +1,36 @@
+{
+  "_comment": "Hand-picked companies to watch. 'companies' are probed on Greenhouse, Lever and Ashby by name; 'workday' and 'boards' are added as-is. Run `python3 jobfinder.py discover` after editing.",
+  "workday": [
+    {"company": "Boeing", "host": "boeing.wd1.myworkdayjobs.com", "site": "EXTERNAL_CAREERS"},
+    {"company": "Blue Origin", "host": "blueorigin.wd5.myworkdayjobs.com", "site": "BlueOrigin"},
+    {"company": "GE Vernova", "host": "gevernova.wd5.myworkdayjobs.com", "site": "Vernova_ExternalSite"},
+    {"company": "NVIDIA", "host": "nvidia.wd5.myworkdayjobs.com", "site": "NVIDIAExternalCareerSite"},
+    {"company": "T-Mobile", "host": "tmobile.wd1.myworkdayjobs.com", "site": "External"},
+    {"company": "Zillow", "host": "zillow.wd5.myworkdayjobs.com", "site": "Zillow_Group_External"},
+    {"company": "Salesforce", "host": "salesforce.wd12.myworkdayjobs.com", "site": "External_Career_Site"},
+    {"company": "Intel", "host": "intel.wd1.myworkdayjobs.com", "site": "External"},
+    {"company": "Adobe", "host": "adobe.wd5.myworkdayjobs.com", "site": "external_experienced"},
+    {"company": "Expedia", "host": "expedia.wd108.myworkdayjobs.com", "site": "search"},
+    {"company": "Nordstrom", "host": "nordstrom.wd501.myworkdayjobs.com", "site": "nordstrom_careers"},
+    {"company": "Northrop Grumman", "host": "ngc.wd1.myworkdayjobs.com", "site": "Northrop_Grumman_External_Site"}
+  ],
+  "boards": [],
+  "companies": [
+    "Helion Energy", "Zap Energy", "TerraPower", "First Mode", "Stoke Space", "Starfish Space",
+    "Tethers Unlimited", "Spaceflight", "Avalanche Energy", "Electric Hydrogen", "Group14 Technologies",
+    "Sila", "Impinj", "Faithlife", "Zonar Systems", "Redfin", "Remitly", "Outreach", "Highspot",
+    "Smartsheet", "Rover", "OfferUp", "Textio", "Qumulo", "Icertis", "Avalara", "Porch", "Picnic",
+    "Wizards of the Coast", "Bungie", "ArenaNet", "Undead Labs", "Pokemon", "Sucker Punch",
+    "Allen Institute for AI", "allenai", "Tanium", "ExtraHop", "DomainTools", "Auth0", "Tableau",
+    "Anduril Industries", "SpaceX", "Relativity Space", "Rocket Lab", "Firefly Aerospace", "Astranis",
+    "Planet Labs", "Varda Space", "Impulse Space", "Hadrian", "Saronic", "Shield AI", "Sierra Space",
+    "Hermeus", "Apex Space", "K2 Space", "True Anomaly", "Muon Space", "Axiom Space", "Vast",
+    "Commonwealth Fusion Systems", "Radiant", "Oklo", "Kairos Power", "X-energy", "Palantir",
+    "Scale AI", "Anthropic", "OpenAI", "Databricks", "Cloudflare", "Datadog", "Stripe", "Figma",
+    "Discord", "Vercel", "Supabase", "Linear", "Notion", "Ramp", "Plaid", "Brex", "Robinhood",
+    "Coinbase", "Roblox", "Riot Games", "Epic Games", "Duolingo", "Canonical", "Esri",
+    "Human Interest", "Pariveda", "Identity Digital", "Tailscale", "Grafana Labs", "HashiCorp",
+    "PostHog", "Sourcegraph", "Replit", "GitLab", "1Password", "Bitwarden", "Huntress", "Snyk",
+    "Chainguard", "Wiz", "Expel", "Red Canary", "Mozilla", "Wikimedia", "Khan Academy", "Code.org"
+  ]
+}
