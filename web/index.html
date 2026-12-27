@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Finder</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e4e2dc;
+    --accent: #2f5bd3; --accent-ink: #ffffff;
+    --good: #1f7a4d; --good-bg: #e3f3ea; --warn: #9a5b00; --warn-bg: #fbefd9;
+    --bad: #b3261e; --bad-bg: #fbe4e2; --chip: #efede8; --radar: #0f6b62; --radar-bg: #dcf1ee;
+    --s-hi: #1f7a4d; --s-mid: #8a6d00; --s-lo: #9a9893;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #151514; --panel: #1f1f1d; --ink: #ecebe7; --muted: #a09e98; --line: #33322f;
+      --accent: #7c9cff; --accent-ink: #10131c;
+      --good: #6fd19b; --good-bg: #183326; --warn: #f0b85a; --warn-bg: #3a2c12;
+      --bad: #ff8a80; --bad-bg: #3d1a17; --chip: #2a2a27; --radar: #6fd6c8; --radar-bg: #12322e;
+      --s-hi: #6fd19b; --s-mid: #e8c35a; --s-lo: #77756f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 80px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 14px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  .stats { color: var(--muted); font-size: 13px; }
+  .stats b { color: var(--ink); font-weight: 600; }
+  .runbar { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  button, select, input[type=search] {
+    font: inherit; font-size: 14px; color: var(--ink); background: var(--panel);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  .runlog { font: 12px/1.4 ui-monospace, Menlo, monospace; color: var(--muted); white-space: pre-wrap;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+    margin: 0 0 12px; display: none; max-height: 160px; overflow: auto; }
+  .tracks { display: flex; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+  .tracks button { border-radius: 999px; padding: 7px 16px; font-weight: 600; color: var(--muted); }
+  .tracks button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  /* Near Kirkland: commutable jobs are top priority, so they stand out everywhere. */
+  .tracks button.near-pill { border: 2px solid var(--good); color: var(--good); }
+  .tracks button.near-pill.on { background: var(--good); border-color: var(--good); color: var(--panel); }
+  .near-count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px;
+    background: var(--good-bg); color: var(--good); font-size: 12px; }
+  .near-pill.on .near-count { background: var(--panel); }
+  .stats.mail:empty { display: none; }
+  .stats.mail .bad { color: var(--warn); font-weight: 600; }
+  .watch-box { display: none; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--panel); }
+  .watch-box.open { display: block; }
+  .watch-box .hint { display: block; color: var(--muted); font-size: 13px; margin: 4px 0; }
+  .watch-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .watch-row input { flex: 1 1 180px; }
+  .watch-row input.link { flex: 2 1 260px; }
+  .near-banner { display: none; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px;
+    padding: 10px 14px; border-radius: 10px; background: var(--good-bg); color: var(--good);
+    border: 1px solid var(--good); font-size: 14px; }
+  .near-banner button { border-color: var(--good); color: var(--good); background: none; font-weight: 600; }
+  .tracks button.closing-pill { border: 2px solid var(--warn); color: var(--warn); }
+  .tracks button.closing-pill.on { background: var(--warn); border-color: var(--warn); color: var(--panel); }
+  .closing-count { background: var(--warn-bg) !important; color: var(--warn) !important; }
+  .closing-pill.on .closing-count { background: var(--panel) !important; }
+  .tracks button.big-pill { margin-left: auto; color: var(--muted); }
+  /* Connections: companies where you know someone. */
+  .tracks button.conn-pill { border: 2px solid var(--accent); color: var(--accent); }
+  .tracks button.conn-pill.on { background: var(--accent); color: var(--accent-ink); }
+  .conn-count { background: var(--accent) !important; color: var(--accent-ink) !important; }
+  .conn-pill.on .conn-count { background: var(--accent-ink) !important; color: var(--accent) !important; }
+  .runbar .conn-btn { border: 2px solid var(--accent); color: var(--accent); }
+  .chip.conn { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .conn-panel { display: none; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--panel); }
+  body.conn-view .conn-panel { display: block; }
+  .conn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .conn-head .grow { flex: 1; color: var(--muted); font-size: 13px; }
+  .conn-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 7px 0;
+    border-top: 1px solid var(--line); font-size: 14px; }
+  .conn-row .who { color: var(--muted); }
+  .conn-row .found { color: var(--muted); font-size: 12.5px; flex: 1; }
+  .conn-row button { padding: 2px 8px; font-size: 12px; }
+  .conn-add { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .conn-add input { flex: 1 1 160px; }
+  .conn-add input.link { flex: 2 1 260px; }
+  .big-count { background: var(--muted) !important; color: var(--panel) !important; }
+  .job.near { border-left: 5px solid var(--good); }
+  .chip.near { background: var(--good); color: var(--panel); font-weight: 600; }
+  body.near-view #loc { display: none; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; overflow-x: auto; }
+  .tab { border: 0; background: none; border-radius: 0; padding: 8px 12px; color: var(--muted);
+    border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tab.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .filters input[type=search] { flex: 1 1 200px; min-width: 0; }
+  /* Saved lists show everything saved there, so the browse filters don't apply. */
+  body.saved #level, body.saved #loc, body.saved #fresh, body.saved .toggles { display: none; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 6px 10px; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: var(--bg); }
+  .toggles { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin: 4px 0 12px; }
+  .toggles label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .count { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+  .job { display: grid; grid-template-columns: 52px 1fr; gap: 12px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px;
+    transition: opacity .25s, transform .25s; }
+  .job.gone { opacity: 0; transform: translateX(16px); }
+  .score { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 700; font-size: 17px; border: 3px solid var(--s-lo); color: var(--s-lo); }
+  .score.hi { border-color: var(--s-hi); color: var(--s-hi); }
+  .score.mid { border-color: var(--s-mid); color: var(--s-mid); }
+  .score-cap { font-size: 10px; color: var(--muted); text-align: center; margin-top: 3px; letter-spacing: .03em; }
+  .title { font-weight: 600; font-size: 16px; text-decoration: none; }
+  .title:hover { text-decoration: underline; }
+  .meta { color: var(--muted); font-size: 13.5px; margin-top: 1px; }
+  .reason { margin: 6px 0 0; font-size: 14px; }
+  .reason.est { color: var(--muted); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); }
+  .chip.radar { background: var(--radar-bg); color: var(--radar); font-weight: 600; }
+  .chip.good { background: var(--good-bg); color: var(--good); }
+  .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .actions button { font-size: 13px; padding: 4px 10px; }
+  .actions .applied { border-color: var(--good); color: var(--good); }
+  .desc { margin-top: 10px; font-size: 13.5px; white-space: pre-wrap; color: var(--ink);
+    border-top: 1px solid var(--line); padding-top: 10px; max-height: 420px; overflow: auto; }
+  .empty { text-align: center; color: var(--muted); padding: 50px 10px; }
+  .more { display: block; margin: 14px auto; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink);
+    color: var(--bg); padding: 8px 14px; border-radius: 10px; font-size: 14px; display: none; gap: 12px; align-items: center; }
+  .toast button { background: none; color: var(--bg); border-color: var(--bg); padding: 2px 8px; }
+  @media (max-width: 600px) {
+    .runbar { margin-left: 0; width: 100%; }
+    .job { grid-template-columns: 1fr; }
+    .job .scorebox { display: flex; gap: 8px; align-items: center; }
+    .score { width: 40px; height: 40px; font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Job Finder</h1>
+    <div class="stats" id="stats"></div>
+    <div class="stats mail" id="mail"></div>
+    <div class="runbar">
+      <button id="btn-fetch" title="Pull new jobs from every source">Fetch new jobs</button>
+      <button id="btn-conn" class="conn-btn" title="Check only the job sites of companies where you know someone">🤝 Fetch connection jobs</button>
+      <button id="btn-score" class="primary" title="Score the top unscored jobs with Claude (your subscription)">Score with Claude</button>
+      <button id="btn-watch" title="Saw a job on Indeed or LinkedIn? Add the company here and Job Finder checks its own job site every day">➕ Watch a company</button>
+      <button id="btn-quit" title="Stop Job Finder running in the background">Quit</button>
+    </div>
+  </header>
+  <div class="runlog" id="runlog"></div>
+  <form class="watch-box" id="watch-box">
+    <b>Watch a company</b>
+    <span class="hint">Found a job on Handshake, LinkedIn or Indeed? Job Finder can't read those sites, but it can check the company's own job site now and in every daily search.</span>
+    <div class="watch-row">
+      <input id="watch-company" placeholder="Company, e.g. Pacific Science Center">
+      <input id="watch-url" class="link" placeholder="Its careers page link (optional; not an Indeed link)">
+      <button type="submit" class="primary" id="watch-go">Find and watch</button>
+    </div>
+    <div class="hint" id="watch-msg"></div>
+  </form>
+
+  <nav class="tracks" id="tracks" aria-label="Job type">
+    <button data-track="near" class="near-pill" title="Every job (software or PM) within about a 45 minute drive of Kirkland: Seattle, the Eastside, and south Snohomish County">📍 Near Kirkland<span class="near-count" id="near-count"></span></button>
+    <button data-track="swe" class="on">Software engineering</button>
+    <button data-track="people">PM &amp; sales engineering</button>
+    <button data-track="closing" class="closing-pill" title="Good fits (75+) that are about to come down, based on how long this company's postings usually last, or that have been up 30+ days. Apply to these first or let them go.">⏰ Closing soon &amp; long-open<span class="near-count closing-count" id="closing-count"></span></button>
+    <button data-track="connections" class="conn-pill" title="Companies where you know someone. They get their own quick search, so a referral is never late.">🤝 Connections<span class="near-count conn-count" id="conn-count"></span></button>
+    <button data-track="big" class="big-pill" title="Amazon, Microsoft, Google and other household names that thousands of people apply to. Kept out of the other tabs so the smaller companies get your attention. Edit the list in my/prefs.json (big_companies).">🏢 Big companies<span class="near-count big-count" id="big-count"></span></button>
+  </nav>
+  <section class="conn-panel" id="conn-panel" aria-label="Your connections">
+    <div class="conn-head">
+      <b>Companies where you know someone</b>
+      <span class="grow">The search below checks only these companies' job sites (a minute or two), then Claude scores what it finds.</span>
+      <button class="primary" id="conn-search">🔎 Search their job sites</button>
+    </div>
+    <div id="conn-list"></div>
+    <form class="conn-add" id="conn-add">
+      <input id="conn-company" placeholder="Company, e.g. Costco" required>
+      <input id="conn-note" placeholder="Who you know (optional)">
+      <input id="conn-url" class="link" placeholder="Careers page link (optional; the search looks for it)">
+      <button type="submit">Add</button>
+    </form>
+  </section>
+  <div class="near-banner" id="near-banner">
+    <span id="near-banner-msg"></span>
+    <button id="near-banner-go">Show them</button>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab on" data-view="new">To review</button>
+    <button class="tab" data-view="liked">Liked</button>
+    <button class="tab" data-view="applied">Applied</button>
+    <button class="tab" data-view="hidden">Not for me</button>
+  </nav>
+
+  <div class="filters">
+    <input type="search" id="q" placeholder="Search company, title, location">
+    <div class="seg" id="level">
+      <button data-v="any" class="on">All</button>
+      <button data-v="intern">Internships</button>
+      <button data-v="newgrad">New grad</button>
+    </div>
+    <select id="loc" aria-label="Location">
+      <option value="us">Anywhere in US</option>
+      <option value="wa_remote">Washington + remote</option>
+      <option value="wa">Washington only</option>
+      <option value="remote">Remote only</option>
+      <option value="any">Include outside US</option>
+    </select>
+    <select id="fresh" aria-label="Posted">
+      <option value="0">Any time</option>
+      <option value="1">Last 24 hours</option>
+      <option value="3">Last 3 days</option>
+      <option value="7">Last week</option>
+      <option value="30">Last month</option>
+    </select>
+    <select id="sort" aria-label="Sort">
+      <option value="overall">Best overall</option>
+      <option value="fit">Best fit</option>
+      <option value="newest">Newest</option>
+    </select>
+  </div>
+  <div class="toggles">
+    <label title="Not on the big GitHub internship lists most students use"><input type="checkbox" id="offradar"> Off the radar only</label>
+    <label><input type="checkbox" id="scored"> Scored by Claude only</label>
+    <label><input type="checkbox" id="noclearance"> Hide clearance-required</label>
+  </div>
+
+  <p class="count" id="count"></p>
+  <div id="list"></div>
+  <button class="more" id="more" hidden>Show more</button>
+</div>
+<div class="toast" id="toast"><span id="toast-msg"></span><button id="toast-undo">Undo</button></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const PAGE = 60;
+const LS = (() => { try { return window.localStorage; } catch { return null; } })();
+const saved = (() => { try { return JSON.parse(LS?.getItem("jf-filters") || "{}"); } catch { return {}; } })();
+const state = Object.assign({ track: "swe", view: "new", level: "any", loc: "us", fresh: "0", sort: "overall",
+  q: "", offradar: false, scored: false, noclearance: false }, saved, { view: "new" });
+let shown = 0, total = 0;
+
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k);
+  return e;
+}
+
+function ago(t) {
+  if (!t) return "";
+  const s = Date.now() / 1000 - t;
+  if (s < 3600) return "just now";
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  const d = Math.floor(s / 86400);
+  return d === 1 ? "1 day ago" : d < 60 ? `${d} days ago` : `${Math.floor(d / 30)} months ago`;
+}
+
+const LEVEL = { intern: "Internship", newgrad: "New grad / entry", unspecified: "Level not stated", mid: "Mid-level (II)", senior: "Senior" };
+const FLAG = {
+  great_stack_match: ["Stack match", "good"], great_mission_match: ["Mission match", "good"],
+  clearance_required: ["Clearance required", "bad"], needs_3plus_years: ["Wants 3+ yrs", "warn"],
+  past_season: ["Past season", "bad"], not_software: ["Not really software", "warn"],
+  outside_us: ["Outside US", "warn"], vague_posting: ["Vague posting", ""], applied_before: null,
+  great_people_fit: ["People-skills match", "good"], quota_sales: ["Quota sales", "warn"],
+  needs_certification: ["Needs certification", "warn"],
+};
+
+function params(extra = {}) {
+  const p = new URLSearchParams({ track: state.track, view: state.view, level: state.level, loc: state.loc, fresh: state.fresh,
+    sort: state.sort, q: state.q, limit: PAGE, ...extra });
+  if (state.offradar) p.set("offradar", "1");
+  if (state.scored) p.set("scored", "1");
+  if (state.noclearance) p.set("noclearance", "1");
+  return p;
+}
+
+async function load(append = false) {
+  if (!append) shown = 0;
+  const res = await fetch("/api/jobs?" + params({ offset: shown }));
+  const data = await res.json();
+  total = data.total;
+  const list = $("#list");
+  if (!append) list.replaceChildren();
+  data.jobs.forEach((j) => list.append(card(j)));
+  shown += data.jobs.length;
+  $("#count").textContent = total ? `${total.toLocaleString()} jobs` + (state.view === "new" ? ", best first" : "") : "";
+  $("#more").hidden = shown >= total;
+  if (!total) list.append(el("div", { class: "empty" },
+    state.view === "new" ? "No jobs match these filters. Try widening them, or fetch new jobs." : "Nothing here yet."));
+}
+
+function card(j) {
+  const fit = j.fit ?? 0;
+  const cls = fit >= 75 ? "hi" : fit >= 55 ? "mid" : "";
+  const chips = [];
+  if (j.connection != null) chips.push(el("span", { class: "chip conn", title: "You know someone here: ask them for a referral" }, "🤝 " + (j.connection ? "You know " + j.connection : "You know someone here")));
+  if (j.near_home) chips.push(el("span", { class: "chip near", title: "Within about a 45 minute drive of Kirkland" }, "📍 Near Kirkland"));
+  if (j.radar === "off") chips.push(el("span", { class: "chip radar", title: "This company never shows up on the big GitHub internship lists most students use, so fewer applicants" }, "Off the radar"));
+  else if (j.radar === "known") chips.push(el("span", { class: "chip", title: "The company is on the big lists, but this role isn't" }, "Role not on lists"));
+  else chips.push(el("span", { class: "chip", title: "Listed on the big GitHub internship / new-grad lists" }, "On the big lists"));
+  chips.push(el("span", { class: "chip" }, LEVEL[j.level] || "Level unknown"));
+  if (j.loc_class === "wa") chips.push(el("span", { class: "chip good" }, "Washington"));
+  if (j.loc_class === "remote_us") chips.push(el("span", { class: "chip good" }, "Remote"));
+  const t = j.posted_at || j.first_seen;
+  if (t && Date.now() / 1000 - t < 2 * 86400) chips.push(el("span", { class: "chip good" }, "Fresh"));
+  // How long the posting has been up, and how long postings like it usually last.
+  const typical = j.typical_days ? `Postings ${j.typical_basis === "company" ? "at " + j.company : "on this kind of job board"} usually last about ${j.typical_days} days` : "";
+  if (!j.active && j.lasted_days != null) chips.push(el("span", { class: "chip bad", title: "Taken down " + ago(j.closed_at) }, `Closed after ${Math.round(j.lasted_days)} days`));
+  else if (!j.active) chips.push(el("span", { class: "chip bad" }, "No longer posted"));
+  else if (j.closing_soon) chips.push(el("span", { class: "chip warn", title: typical }, `Up ${Math.round(j.open_days)} days, closing soon`));
+  else if (j.long_open) chips.push(el("span", { class: "chip warn", title: (typical ? typical + ". " : "") + "Up a long time: could close any day, or be an evergreen posting." }, `Up ${Math.round(j.open_days)} days, a long time`));
+  else if (j.open_days != null) chips.push(el("span", { class: "chip", title: typical || "How long this posting has been up" }, `Up ${Math.round(j.open_days)} day${Math.round(j.open_days) === 1 ? "" : "s"}` + (j.typical_days ? ` (usually ~${j.typical_days})` : "")));
+  for (const f of j.ai_flags || []) {
+    const m = FLAG[f]; if (!m) continue;
+    if (f === "clearance_required" && j.clearance === "required") continue;
+    chips.push(el("span", { class: "chip " + m[1] }, m[0]));
+  }
+  if (j.clearance === "required") chips.push(el("span", { class: "chip bad" }, "Clearance required"));
+  if (j.years_req >= 3) chips.push(el("span", { class: "chip warn" }, `Asks ${j.years_req}+ yrs`));
+  if (j.applied_before) chips.push(el("span", { class: "chip warn" }, "You applied here before"));
+  if (j.dupes) chips.push(el("span", { class: "chip" }, `+${j.dupes} similar posting${j.dupes > 1 ? "s" : ""}`));
+  chips.push(el("span", { class: "chip", title: "Where this job was found" }, "via " + (j.sources || []).join(", ")));
+
+  const reason = j.ai_reason
+    ? el("p", { class: "reason" }, j.ai_reason)
+    : el("p", { class: "reason est" }, "Estimated: " + ((j.free_reasons || []).join(" · ") || "keyword match") + ". Not scored by Claude yet.");
+
+  const box = el("article", { class: "job" + (j.near_home ? " near" : "") });
+  const descBox = el("div", { class: "desc", hidden: true });
+  const act = (status, label, extraCls) => el("button", { class: extraCls, onclick: () => setStatus(j, status, box) }, label);
+  const actions = el("div", { class: "actions" },
+    state.view !== "liked" && act("liked", "👍 Interested"),
+    state.view !== "applied" && act("applied", "✓ Applied", "applied"),
+    state.view !== "hidden" && act("disliked", "👎 Not for me"),
+    state.view !== "new" && act("new", "Move back to review"),
+    el("button", { onclick: async (e) => {
+      if (descBox.hidden && !descBox.dataset.loaded) {
+        const r = await fetch("/api/job?id=" + encodeURIComponent(j.id));
+        descBox.textContent = (await r.json()).description || "No description saved for this one. Open the posting for details.";
+        descBox.dataset.loaded = "1";
+      }
+      descBox.hidden = !descBox.hidden;
+      e.target.textContent = descBox.hidden ? "Details" : "Hide details";
+    } }, "Details"),
+    el("a", { href: j.url, target: "_blank", rel: "noopener" }, el("button", {}, "Open posting ↗")));
+
+  box.append(
+    el("div", { class: "scorebox" },
+      el("div", { class: "score " + cls, title: j.ai_score != null ? "Claude's fit score" : "Estimated from keywords" }, String(fit)),
+      el("div", { class: "score-cap" }, j.ai_score != null ? "CLAUDE" : "EST.")),
+    el("div", {},
+      el("a", { class: "title", href: j.url, target: "_blank", rel: "noopener" }, j.title),
+      el("div", { class: "meta" }, [j.company, j.location, ago(t)].filter(Boolean).join(" · ")),
+      reason, el("div", { class: "chips" }, chips), actions, descBox));
+  return box;
+}
+
+let undo = null, toastTimer = null;
+// A search can keep the database busy for a moment, so try a few times before giving up.
+async function saveStatus(id, status) {
+  for (let i = 0; i < 3; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 1000));
+    try {
+      const r = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }) });
+      if (r.ok) return true;
+    } catch {}
+  }
+  return false;
+}
+async function setStatus(j, status, box, isUndo = false) {
+  const prev = j.status;
+  // Fade the card right away; bring it back if the change couldn't be saved.
+  if (box) box.classList.add("gone");
+  if (!(await saveStatus(j.id, status))) {
+    if (box) box.classList.remove("gone");
+    toast("That didn't save. Try again in a minute, and check that Job Finder is still running.");
+    return;
+  }
+  j.status = status;
+  if (isUndo) { load(); refreshStats(); return; }
+  setTimeout(() => { box.remove(); total--; $("#count").textContent = `${total.toLocaleString()} jobs`; }, 250);
+  const msg = { liked: "Saved to Liked", applied: "Moved to Applied", disliked: "Hidden. Claude will learn from this.", new: "Moved back to review" }[status];
+  undo = () => setStatus(j, prev, null, true);
+  $("#toast-msg").textContent = msg;
+  $("#toast-undo").hidden = false;
+  $("#toast").style.display = "flex";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("#toast").style.display = "none"), 5000);
+  refreshStats();
+}
+$("#toast-undo").onclick = () => { $("#toast").style.display = "none"; undo && undo(); };
+function toast(msg) {
+  $("#toast-msg").textContent = msg;
+  $("#toast-undo").hidden = true;
+  $("#toast").style.display = "flex";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("#toast").style.display = "none"; $("#toast-undo").hidden = false; }, 6000);
+}
+
+// Which sites' job alert emails are arriving. A site that stops sending (or was never set up) shows up here.
+function showMail(sites) {
+  $("#mail").replaceChildren(...(sites.length ? ["📬 Alert emails: "] : []), ...sites.flatMap((m, i) => {
+    const quiet = m.last_email && Date.now() / 1000 - m.last_email > 14 * 86400;
+    const [text, tip] = m.error ? ["couldn't read", m.error]
+      : !m.checked ? ["not checked yet", "Checked on the next fetch"]
+      : !m.last_email ? ["none yet", `No ${m.name} job alerts have reached your Gmail. Set up job alerts on ${m.name}, sent to your Gmail address.`]
+      : quiet ? ["quiet", `The last ${m.name} alert came ${ago(m.last_email)}. Check that its alerts are still on.`]
+      : [`${m.jobs} job${m.jobs === 1 ? "" : "s"}`, `Last alert read ${ago(m.last_email)}`];
+    const warn = m.error || quiet || (m.checked && !m.last_email);
+    return [i ? " · " : "", el("span", { class: warn ? "bad" : "", title: tip }, `${m.name}: ${text}`)];
+  }));
+}
+
+async function refreshStats() {
+  const s = await (await fetch("/api/stats?track=" + state.track)).json();
+  showMail(s.mail || []);
+  $("#near-count").textContent = s.near_to_review || "";
+  const nearNew = s.near_new_24h ? `, <b>${s.near_new_24h} new today</b>` : "";
+  $("#near-banner-msg").innerHTML = `📍 <b>${s.near_to_review} job${s.near_to_review === 1 ? "" : "s"} near Kirkland</b> to review${nearNew}. These are your top priority.`;
+  $("#near-banner").style.display = state.track !== "near" && s.near_to_review ? "flex" : "none";
+  $("#big-count").textContent = s.big_to_review || "";
+  $("#closing-count").textContent = s.closing_to_review || "";
+  $("#conn-count").textContent = s.connections_to_review || "";
+  if (state.track === "connections") {
+    $("#stats").innerHTML = `<b>${(s.connections_to_review || 0).toLocaleString()}</b> jobs at companies where you know someone · big companies included · ask for a referral before you apply`;
+    return;
+  }
+  if (state.track === "closing") {
+    $("#stats").innerHTML = `<b>${s.closing_to_review.toLocaleString()}</b> good fits closing soon or up a long time · closing soon first · apply now or let them go`;
+    return;
+  }
+  if (state.track === "big") {
+    $("#stats").innerHTML = `<b>${s.big_to_review.toLocaleString()}</b> jobs at big companies to review · <b>${s.big_new_24h}</b> new today · household names, kept out of the other tabs`;
+    return;
+  }
+  if (state.track === "near") {
+    $("#stats").innerHTML = `<b>${s.near_to_review.toLocaleString()}</b> jobs near Kirkland to review · <b>${s.near_new_24h}</b> new today · software and PM roles within about 45 minutes`;
+    return;
+  }
+  const parts = [`<b>${s.active.toLocaleString()}</b> open jobs`, `<b>${s.new_24h.toLocaleString()}</b> new today`,
+    `<b>${s.off_radar.toLocaleString()}</b> off the radar`, `<b>${s.scored.toLocaleString()}</b> scored`,
+    `<b>${s.boards.toLocaleString()}</b> company boards watched`];
+  if (s.median_days != null) parts.push(`postings last <b>~${s.median_days} days</b>`);
+  $("#stats").innerHTML = parts.join(" · ");
+  const last = s.runs.find((r) => r.kind === "fetch");
+  if (last) $("#stats").title = "Last fetch " + ago(last.finished);
+}
+
+// ── Running fetch / score from the page ──
+let polling = null;
+async function startRun(task) {
+  const r = await (await fetch("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ task, track: state.track }) })).json();
+  if (r.error) { alert(r.error); return; }
+  pollRun();
+}
+async function pollRun() {
+  const s = await (await fetch("/api/run")).json();
+  const log = $("#runlog");
+  $("#btn-fetch").disabled = $("#btn-score").disabled = $("#conn-search").disabled = $("#btn-conn").disabled = s.running;
+  if (s.running || polling) { log.style.display = "block"; log.textContent = s.log || "Starting..."; log.scrollTop = log.scrollHeight; }
+  if (s.running) { polling = setTimeout(pollRun, 2000); }
+  else if (polling) { polling = null; load(); refreshStats(); loadConnections(); setTimeout(() => (log.style.display = "none"), 8000); }
+}
+$("#btn-fetch").onclick = () => startRun("fetch");
+$("#btn-score").onclick = () => startRun("score");
+
+// ── Connections: companies where you know someone ──
+async function loadConnections() {
+  if (state.track !== "connections") return;
+  const list = await (await fetch("/api/connections")).json();
+  const box = $("#conn-list");
+  box.replaceChildren();
+  if (!list.length) box.append(el("div", { class: "conn-row" }, el("span", { class: "who" }, "No companies yet. Add one below.")));
+  for (const c of list) {
+    const found = c.last_searched ? `Searched ${ago(c.last_searched)}: ${c.last_result}` :
+      c.sites.length ? `Job site found (${c.sites.join(", ")}). Not searched yet.` : "Not searched yet.";
+    box.append(el("div", { class: "conn-row" },
+      el("b", {}, c.company),
+      c.note ? el("span", { class: "who" }, "· " + c.note) : null,
+      el("span", { class: "chip" }, `${c.to_review} to review`),
+      el("span", { class: "found" }, found),
+      el("button", { title: "Change who you know or the careers link", onclick: () => {
+        $("#conn-company").value = c.company; $("#conn-note").value = c.note || ""; $("#conn-url").value = c.url || "";
+        $("#conn-note").focus();
+      } }, "Edit"),
+      el("button", { title: "Take this company off your list (its jobs stay in the other tabs)", onclick: async () => {
+        if (!confirm(`Remove ${c.company} from your connections?`)) return;
+        await fetch("/api/connections", { method: "POST", body: JSON.stringify({ action: "remove", company: c.company }) });
+        loadConnections(); load(); refreshStats();
+      } }, "Remove")));
+  }
+}
+$("#conn-add").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await (await fetch("/api/connections", { method: "POST", body: JSON.stringify({
+    company: $("#conn-company").value, note: $("#conn-note").value, url: $("#conn-url").value }) })).json();
+  if (r.error) return toast(r.error);
+  $("#conn-add").reset();
+  loadConnections(); load(); refreshStats();
+  toast("Added. Press Search their job sites to look for openings.");
+};
+$("#conn-search").onclick = () => startRun("connections");
+
+// ── Watch a company (seen on Indeed, LinkedIn...) ──
+$("#btn-watch").onclick = () => { $("#watch-box").classList.toggle("open"); $("#watch-company").focus(); };
+$("#watch-box").onsubmit = async (e) => {
+  e.preventDefault();
+  const company = $("#watch-company").value.trim(), url = $("#watch-url").value.trim();
+  if (!company && !url) { $("#watch-msg").textContent = "Type the company's name or paste its careers page link."; return; }
+  $("#watch-go").disabled = true;
+  $("#watch-msg").textContent = "Looking for its job site and checking it (up to a minute)...";
+  try {
+    const r = await (await fetch("/api/watch", { method: "POST", body: JSON.stringify({ company, url }) })).json();
+    if (r.error) { $("#watch-msg").textContent = r.error; return; }
+    $("#watch-msg").textContent = `${r.already ? "Already watching" : "Now watching"} ${r.company} (${r.sites.join(", ")}). ` + (r.seen
+      ? `${r.seen} job${r.seen === 1 ? "" : "s"} there could fit you` + (r.new ? `, ${r.new} new. Press Score with Claude to rank them.` : ".")
+      : "Nothing there fits you right now; the daily search will keep checking.");
+    $("#watch-company").value = $("#watch-url").value = "";
+    load(); refreshStats();
+  } catch (err) {
+    $("#watch-msg").textContent = "Couldn't reach Job Finder: " + err;
+  } finally {
+    $("#watch-go").disabled = false;
+  }
+};
+// The top-bar button: same search, then shows the Connections tab so the results are right there.
+$("#btn-conn").onclick = () => {
+  state.track = "connections"; sync(); save(); load(); refreshStats(); loadConnections();
+  startRun("connections");
+};
+// Name the companies in the button's tooltip.
+fetch("/api/connections").then((r) => r.json()).then((list) => {
+  if (list.length) $("#btn-conn").title = "Check only " + list.map((c) => c.company).join(", ") +
+    "'s job sites (a minute or two), then score what's new with Claude";
+}).catch(() => {});
+
+// ── Quit: stop the local server so nothing keeps running in the background ──
+$("#btn-quit").onclick = async () => {
+  const s = await (await fetch("/api/run")).json();
+  const msg = s.running
+    ? `A ${s.task} is still running. It will finish on its own, but this page will close. Quit Job Finder?`
+    : "Quit Job Finder? Double-click the desktop icon to open it again.";
+  if (!confirm(msg)) return;
+  clearTimeout(polling); polling = null;
+  try { await fetch("/api/quit", { method: "POST" }); } catch {}
+  document.body.innerHTML = `<div class="wrap" style="padding:80px 16px;text-align:center">
+    <h1>Job Finder is closed</h1>
+    <p style="color:var(--muted)">You can close this tab. Double-click the Job Finder icon on your desktop to open it again.</p></div>`;
+};
+
+// ── Filters ──
+function save() { try { const { view, ...rest } = state; LS?.setItem("jf-filters", JSON.stringify(rest)); } catch {} }
+function sync() {
+  document.querySelectorAll("#tracks button").forEach((b) => b.classList.toggle("on", b.dataset.track === state.track));
+  document.body.classList.toggle("near-view", state.track === "near");
+  document.body.classList.toggle("conn-view", state.track === "connections");
+  $("#btn-score").title = state.track === "people"
+    ? "Score the top unscored PM & sales engineering jobs with Claude (your subscription)"
+    : "Score the top unscored software jobs with Claude (your subscription)";
+  document.querySelectorAll("#level button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.level));
+  ["loc", "fresh", "sort"].forEach((k) => ($("#" + k).value = state[k]));
+  ["offradar", "scored", "noclearance"].forEach((k) => ($("#" + k).checked = state[k]));
+  $("#q").value = state.q;
+}
+document.querySelectorAll("#tracks button").forEach((b) => b.onclick = () => {
+  state.track = b.dataset.track; sync(); save(); load(); refreshStats(); loadConnections();
+});
+document.querySelectorAll("#tabs .tab").forEach((t) => t.onclick = () => {
+  document.querySelectorAll("#tabs .tab").forEach((x) => x.classList.toggle("on", x === t));
+  state.view = t.dataset.view; document.body.classList.toggle("saved", state.view !== "new"); load();
+});
+document.querySelectorAll("#level button").forEach((b) => b.onclick = () => { state.level = b.dataset.v; sync(); save(); load(); });
+["loc", "fresh", "sort"].forEach((k) => $("#" + k).onchange = (e) => { state[k] = e.target.value; save(); load(); });
+["offradar", "scored", "noclearance"].forEach((k) => $("#" + k).onchange = (e) => { state[k] = e.target.checked; save(); load(); });
+let qTimer;
+$("#q").oninput = (e) => { clearTimeout(qTimer); qTimer = setTimeout(() => { state.q = e.target.value; save(); load(); }, 250); };
+$("#more").onclick = () => load(true);
+
+$("#near-banner-go").onclick = () => { state.track = "near"; sync(); save(); load(); refreshStats(); window.scrollTo(0, 0); };
+// The desktop widget opens the page at #near.
+if (location.hash === "#near") { state.track = "near"; history.replaceState(null, "", location.pathname); }
+sync(); load(); refreshStats(); loadConnections(); pollRun();
+</script>
+</body>
+</html>
